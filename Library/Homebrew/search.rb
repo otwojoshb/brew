@@ -182,7 +182,6 @@ module Homebrew
         else
           cask.full_name
         end
-
         if cask.deprecated?
           pretty_deprecated(display_name)
         elsif cask.disabled?

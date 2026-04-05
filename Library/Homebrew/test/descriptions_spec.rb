@@ -48,4 +48,14 @@ RSpec.describe Descriptions do
     descriptions_hash["homebrew/cask/foo"] = ["Foo", "Cask foo"]
     expect { descriptions.print }.to output("foo: (Foo) Cask foo\n").to_stdout
   end
+
+  it "prints trailing status for interactive formula descriptions" do
+    allow_any_instance_of(StringIO).to receive(:tty?).and_return(true)
+    descriptions_hash["homebrew/core/foo"] = "Core foo"
+
+    formula = instance_double(Formula, any_version_installed?: true, deprecated?: false, disabled?: false)
+    allow(Formulary).to receive(:factory).with("homebrew/core/foo").and_return(formula)
+
+    expect { descriptions.print }.to output(/foo .*: Core foo/).to_stdout
+  end
 end

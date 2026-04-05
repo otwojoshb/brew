@@ -4,6 +4,7 @@
 require "formula"
 require "formula_versions"
 require "search"
+require "cask/cask_loader"
 
 # Helper class for printing and searching descriptions.
 class Descriptions
@@ -58,23 +59,57 @@ class Descriptions
     blank = Formatter.warning("[no description]")
     @descriptions.keys.sort.each do |full_name|
       short_name = short_names[full_name]
-      printed_name = if short_name && short_name_counts[short_name] == 1
+      display_name = if short_name && short_name_counts[short_name] == 1
         short_name
       else
         full_name
       end
+      display_name = decorate_name(full_name, display_name)
       description = @descriptions[full_name] || blank
       if description.is_a?(Array)
         names = description[0]
         description = description[1] || blank
-        puts "#{Tty.bold}#{printed_name}:#{Tty.reset} (#{names}) #{description}"
+        puts "#{display_name}: (#{names}) #{description}"
       else
-        puts "#{Tty.bold}#{printed_name}:#{Tty.reset} #{description}"
+        puts "#{display_name}: #{description}"
       end
     end
   end
 
   private
+
+  sig { params(full_name: String, printed_name: String).returns(String) }
+  def decorate_name(full_name, printed_name)
+    return printed_name unless $stdout.tty?
+
+    formula_or_cask = begin
+      Formulary.factory(full_name)
+    rescue FormulaUnavailableError
+      Cask::CaskLoader.load(full_name)
+    rescue Cask::CaskUnavailableError
+      nil
+    end
+    return printed_name if formula_or_cask.nil?
+
+    installed = if formula_or_cask.respond_to?(:any_version_installed?)
+      formula_or_cask.any_version_installed?
+    else
+      formula_or_cask.installed?
+    end
+    printed_name = if installed
+      Homebrew::Search.pretty_installed(printed_name)
+    else
+      "#{Tty.bold}#{printed_name}#{Tty.reset}"
+    end
+
+    if formula_or_cask.deprecated?
+      Homebrew::Search.pretty_deprecated(printed_name)
+    elsif formula_or_cask.disabled?
+      Homebrew::Search.pretty_disabled(printed_name)
+    else
+      printed_name
+    end
+  end
 
   sig { returns(T::Hash[String, String]) }
   def short_names
